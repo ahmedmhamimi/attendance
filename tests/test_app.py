@@ -107,3 +107,39 @@ def test_other_lecturer_cannot_see(client):
     other.post("/admin/login", data={"email": "b@uni.edu", "password": "pw12345678"})
     assert other.get(f"/admin/sessions/{sid}").status_code == 404
     assert other.get(f"/admin/courses/{cid}").status_code == 404
+
+
+def test_parse_reg():
+    from app.analytics import parse_reg
+    assert parse_reg("2023/CS/045", 3) == {"digit_pair": "23", "letter_code": "CS"}
+    assert parse_reg("FA21/BCS/001", 3)["letter_code"] == "BCS"
+    assert parse_reg("AB1", 3)["digit_pair"] is None
+
+
+def test_analytics_page(client):
+    cid, sid, token = make_session(client)
+    r = client.get("/admin/analytics")
+    assert r.status_code == 200 and "No attendance data yet" in r.text
+
+    public = TestClient(app, base_url="https://testserver")
+    for name, reg in [("Ada", "2023/CS/001"), ("Bob", "2023/CS/002"), ("Cy", "2024/EE/003")]:
+        assert public.post(f"/s/{token}", data={"name": name, "reg_number": reg}).status_code == 200
+
+    r = client.get("/admin/analytics")
+    assert r.status_code == 200 and "chart-data" in r.text
+    r = client.get(f"/admin/analytics?course={cid}&digits=3")
+    assert r.status_code == 200
+
+    from app.analytics import build_analytics
+    from bson import ObjectId
+    lid = dbmod.get_db().lecturers.find_one()["_id"]
+    data = build_analytics(dbmod.get_db(), lid, None, 3)
+    assert data["kpis"]["students"] == 3 and data["kpis"]["records"] == 3
+    assert data["charts"]["cohort"]["labels"] == ["23", "24"]
+    assert dict(zip(data["charts"]["program"]["labels"], data["charts"]["program"]["values"])) == {"CS": 2, "EE": 1}
+    assert sum(data["charts"]["punctuality"]["values"]) == 3
+    assert client.get("/admin/analytics?course=nope").status_code == 404
+
+
+def test_analytics_requires_login(client):
+    assert client.get("/admin/analytics", follow_redirects=False).status_code == 303

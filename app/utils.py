@@ -37,7 +37,7 @@ def session_status(s: dict, now: datetime | None = None) -> str:
     return "open"
 
 
-def _tz() -> ZoneInfo:
+def local_tz() -> ZoneInfo:
     try:
         return ZoneInfo(os.environ.get("TIMEZONE", "UTC"))
     except Exception:
@@ -47,7 +47,7 @@ def _tz() -> ZoneInfo:
 def fmt_dt(dt: datetime | None) -> str:
     if not dt:
         return ""
-    return aware(dt).astimezone(_tz()).strftime("%d %b %Y, %H:%M")
+    return aware(dt).astimezone(local_tz()).strftime("%d %b %Y, %H:%M")
 
 
 def base_url(request: Request) -> str:

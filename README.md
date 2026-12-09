@@ -7,7 +7,8 @@ FastAPI + MongoDB Atlas + Bootstrap 5, deployable on Vercel.
 1. A lecturer logs in at `/admin/login`, creates a course, and starts a session (15 min – 3 h).
 2. The session page shows a QR code that points to `/s/<token>`.
 3. Students scan it, enter their name and registration number (the course is fixed by the QR code) and are marked present. Duplicate scans are ignored.
-4. The lecturer watches attendance arrive live, can remove records, close/extend the session, view per-student attendance rates, and export CSV.
+4. `/admin/analytics` shows colourful charts: check-in trend, hour/weekday patterns, punctuality, per-course and per-session counts, breakdowns by two chosen digits of the registration number (default digits 3-4) and by its letter code, plus top attendees and at-risk students.
+5. The lecturer watches attendance arrive live, can remove records, close/extend the session, view per-student attendance rates, and export CSV.
 
 ## Collections
 

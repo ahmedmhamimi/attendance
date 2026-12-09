@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block content %}
+{% set k = data.kpis %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-0"><i class="bi bi-bar-chart-line-fill text-primary me-2"></i>Analytics</h1>
+    <div class="text-muted">Attendance insights across your courses</div>
+  </div>
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-auto">
+      <label class="form-label small mb-1" for="course">Course</label>
+      <select class="form-select form-select-sm" id="course" name="course" onchange="this.form.submit()">
+        <option value="">All courses</option>
+        {% for c in data.courses %}<option value="{{ c._id }}" {{ 'selected' if selected_course == c._id|string }}>{{ c.code }} · {{ c.title }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <label class="form-label small mb-1" for="digits" title="Which two digits of the registration number to group by">Reg. number digits</label>
+      <select class="form-select form-select-sm" id="digits" name="digits" onchange="this.form.submit()">
+        {% for i in range(1, 7) %}<option value="{{ i }}" {{ 'selected' if digits == i }}>Digits {{ i }}–{{ i + 1 }}{{ ' (second two)' if i == 3 }}</option>{% endfor %}
+      </select>
+    </div>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for label, value, icon, bg in [
+    ('Students', k.students, 'people-fill', 'primary'),
+    ('Sessions held', k.sessions, 'calendar-event-fill', 'success'),
+    ('Check-ins', k.records, 'check2-circle', 'info'),
+    ('Avg per session', k.avg_per_session, 'speedometer2', 'warning'),
+    ('Attendance rate', k.rate ~ '%', 'percent', 'danger'),
+    ('Peak time', k.peak_day ~ ' ' ~ k.peak_hour if k.peak_hour != '—' else '—', 'clock-history', 'secondary')
+  ] %}
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="card border-0 shadow-sm text-bg-{{ bg }} h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div class="small text-uppercase opacity-75">{{ label }}</div>
+          <i class="bi bi-{{ icon }} fs-4 opacity-75"></i>
+        </div>
+        <div class="fs-3 fw-bold mt-1">{{ value }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% if not data.has_data %}
+<div class="card shadow-sm"><div class="card-body text-center text-muted py-5">
+  <i class="bi bi-graph-up display-4"></i>
+  <p class="mt-3 mb-0">No attendance data yet. Charts appear once students start checking in.</p>
+</div></div>
+{% else %}
+<div class="row g-4">
+  <div class="col-lg-8"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 text-muted">Check-ins, last 30 days</h2><div style="height:280px"><canvas id="trend"></canvas></div></div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 text-muted">By programme code <small>(letters in reg. number)</small></h2><div style="height:280px"><canvas id="program"></canvas></div></div></div></div>
+
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 text-muted">By registration digits <small>(digits {{ digits }}–{{ digits + 1 }})</small></h2><div style="height:280px"><canvas id="cohort"></canvas></div></div></div></div>
+  <div class="col-lg-6"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 text-muted">Check-ins by hour of day</h2><div style="height:280px"><canvas id="hours"></canvas></div></div></div></div>
+
+  <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 text-muted">Busiest weekdays</h2><div style="height:260px"><canvas id="weekdays"></canvas></div></div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 text-muted">Punctuality <small>(time after session start)</small></h2><div style="height:260px"><canvas id="punctuality"></canvas></div></div></div></div>
+  <div class="col-lg-4"><div class="card shadow-sm h-100"><div class="card-body">
+    <h2 class="h6 text-muted">Check-ins per course</h2><div style="height:260px"><canvas id="per_course"></canvas></div></div></div></div>
+
+  <div class="col-12"><div class="card shadow-sm"><div class="card-body">
+    <h2 class="h6 text-muted">Most recent sessions</h2><div style="height:280px"><canvas id="per_session"></canvas></div></div></div></div>
+
+  <div class="col-lg-6"><div class="card shadow-sm h-100">
+    <div class="card-header bg-success-subtle fw-semibold"><i class="bi bi-trophy-fill text-success me-2"></i>Top attendees</div>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+      <thead class="table-light"><tr><th>Reg. number</th><th>Name</th><th class="text-end">Attended</th></tr></thead>
+      <tbody>{% for r in data.top %}<tr><td>{{ r.regNumber }}</td><td>{{ r.name }}</td><td class="text-end">{{ r.attended }} / {{ r.possible }}</td></tr>{% endfor %}</tbody>
+    </table></div></div></div>
+  <div class="col-lg-6"><div class="card shadow-sm h-100">
+    <div class="card-header bg-danger-subtle fw-semibold"><i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>At risk (under 50%)</div>
+    <div class="table-responsive"><table class="table align-middle mb-0">
+      <thead class="table-light"><tr><th>Reg. number</th><th>Name</th><th class="text-end">Rate</th></tr></thead>
+      <tbody>{% for r in data.at_risk %}<tr><td>{{ r.regNumber }}</td><td>{{ r.name }}</td><td class="text-end"><span class="badge text-bg-danger">{{ r.percent }}%</span> <small class="text-muted">{{ r.attended }}/{{ r.possible }}</small></td></tr>
+      {% else %}<tr><td colspan="3" class="text-center text-muted py-4">Nobody is below 50%.</td></tr>{% endfor %}</tbody>
+    </table></div></div></div>
+</div>
+{% if k.mismatches %}
+<div class="alert alert-warning mt-4 mb-0"><i class="bi bi-person-exclamation me-2"></i>{{ k.mismatches }} check-in{{ 's' if k.mismatches != 1 }} used a different name than the one first registered for that registration number. Review them in the session pages.</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if data.has_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script id="chart-data" type="application/json">{{ data.charts | tojson }}</script>
+<script>
+(function () {
+  const d = JSON.parse(document.getElementById("chart-data").textContent);
+  const palette = ["#4e79ff", "#ff6b6b", "#22c55e", "#f59e0b", "#a855f7", "#06b6d4", "#ec4899", "#84cc16", "#f97316", "#14b8a6", "#6366f1", "#eab308"];
+  const pick = n => Array.from({ length: n }, (_, i) => palette[i % palette.length]);
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  Chart.defaults.maintainAspectRatio = false;
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  const integer = { beginAtZero: true, ticks: { precision: 0 } };
+  const make = (id, cfg) => new Chart(document.getElementById(id), cfg);
+
+  make("trend", { type: "line", data: { labels: d.trend.labels, datasets: [{
+    label: "Check-ins", data: d.trend.values, borderColor: "#4e79ff", backgroundColor: "rgba(78,121,255,.18)",
+    fill: true, tension: .35, pointRadius: 2 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: integer } } });
+
+  make("program", { type: "doughnut", data: { labels: d.program.labels, datasets: [{
+    data: d.program.values, backgroundColor: pick(d.program.labels.length), borderWidth: 2 }] },
+    options: { plugins: { legend: { position: "bottom" } } } });
+
+  make("cohort", { type: "bar", data: { labels: d.cohort.labels, datasets: [
+    { label: "Students", data: d.cohort.students, backgroundColor: "#a855f7", borderRadius: 6 },
+    { label: "Check-ins", data: d.cohort.records, backgroundColor: "#22c55e", borderRadius: 6 }] },
+    options: { scales: { y: integer } } });
+
+  make("hours", { type: "bar", data: { labels: d.hours.labels, datasets: [{
+    label: "Check-ins", data: d.hours.values, backgroundColor: d.hours.values.map((_, i) => palette[i % palette.length]),
+    borderRadius: 4 }] }, options: { plugins: { legend: { display: false } }, scales: { y: integer } } });
+
+  make("weekdays", { type: "polarArea", data: { labels: d.weekdays.labels, datasets: [{
+    data: d.weekdays.values, backgroundColor: pick(7).map(c => c + "cc") }] },
+    options: { plugins: { legend: { position: "bottom" } }, scales: { r: { ticks: { precision: 0 } } } } });
+
+  make("punctuality", { type: "doughnut", data: { labels: d.punctuality.labels, datasets: [{
+    data: d.punctuality.values, backgroundColor: ["#22c55e", "#84cc16", "#eab308", "#f97316", "#ef4444", "#7f1d1d"], borderWidth: 2 }] },
+    options: { cutout: "55%", plugins: { legend: { position: "bottom" } } } });
+
+  make("per_course", { type: "bar", data: { labels: d.per_course.labels, datasets: [{
+    label: "Check-ins", data: d.per_course.records, backgroundColor: pick(d.per_course.labels.length), borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: integer } } });
+
+  make("per_session", { type: "bar", data: { labels: d.per_session.labels, datasets: [{
+    label: "Present", data: d.per_session.values, backgroundColor: pick(d.per_session.labels.length), borderRadius: 6 }] },
+    options: { plugins: { legend: { display: false } }, scales: { y: integer } } });
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pymongo.errors import DuplicateKeyError
 
+from .analytics import build_analytics
 from .auth import bootstrap_admin, require_lecturer, verify_password
 from .db import get_db
 from .templating import templates
@@ -95,6 +96,29 @@ def login(request: Request, email: str = Form(""), password: str = Form("")):
 def logout(request: Request):
     request.session.clear()
     return RedirectResponse("/admin/login", status_code=303)
+
+
+# ---------- analytics ----------
+
+
+@router.get("/analytics", response_class=HTMLResponse)
+def analytics_page(
+    request: Request,
+    course: str = "",
+    digits: int = 3,
+    lecturer=Depends(require_lecturer),
+):
+    db = get_db()
+    digits = min(max(digits, 1), 8)
+    course_oid = None
+    if course:
+        course_oid = _course_or_404(db, lecturer, course)["_id"]
+    data = build_analytics(db, oid(lecturer["id"]), course_oid, digits)
+    return templates.TemplateResponse(
+        request,
+        "admin/analytics.html",
+        {"data": data, "selected_course": course, "digits": digits},
+    )
 
 
 # ---------- dashboard & courses ----------
