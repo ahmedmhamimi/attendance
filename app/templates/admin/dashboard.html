@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Your courses</h1>
+  <div class="text-muted small">{{ courses|length }} courses · {{ total_sessions }} sessions · {{ total_records }} attendance records</div>
+</div>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th>Code</th><th>Title</th><th class="text-end">Sessions</th><th class="text-end">Records</th><th></th></tr></thead>
+          <tbody>
+          {% for c in courses %}
+            <tr>
+              <td class="fw-semibold">{{ c.code }}</td>
+              <td>{{ c.title }}</td>
+              <td class="text-end">{{ c.stats.sessions }}</td>
+              <td class="text-end">{{ c.stats.records }}</td>
+              <td class="text-end text-nowrap">
+                {% if c.stats.open %}<a class="btn btn-sm btn-success" href="/admin/sessions/{{ c.stats.open }}"><i class="bi bi-broadcast me-1"></i>Live</a>{% endif %}
+                <a class="btn btn-sm btn-outline-primary" href="/admin/courses/{{ c._id }}">Open</a>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No courses yet. Add your first one.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h5">Add a course</h2>
+        {% if error %}<div class="alert alert-danger py-2">{{ error }}</div>{% endif %}
+        <form method="post" action="/admin/courses">
+          <div class="mb-3"><label class="form-label" for="code">Course code</label>
+            <input class="form-control" id="code" name="code" placeholder="CS101" required maxlength="20" value="{{ form.code or '' }}"></div>
+          <div class="mb-3"><label class="form-label" for="title">Title</label>
+            <input class="form-control" id="title" name="title" placeholder="Introduction to Programming" required maxlength="120" value="{{ form.title or '' }}"></div>
+          <button class="btn btn-primary w-100">Add course</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

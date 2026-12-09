@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7 text-center py-5">
+    <i class="bi bi-qr-code-scan display-3 text-primary"></i>
+    <h1 class="mt-3 fw-bold">University attendance</h1>
+    <p class="lead text-muted">Students scan the QR code shown in class, enter their name and registration number, and attendance is recorded instantly.</p>
+    <div class="row g-3 mt-4 text-start">
+      <div class="col-md-6"><div class="card h-100 shadow-sm"><div class="card-body">
+        <h5><i class="bi bi-mortarboard me-2"></i>Students</h5>
+        <p class="mb-0 text-muted">Scan the QR code your lecturer displays with your phone camera. No account needed.</p>
+      </div></div></div>
+      <div class="col-md-6"><div class="card h-100 shadow-sm"><div class="card-body">
+        <h5><i class="bi bi-person-badge me-2"></i>Lecturers</h5>
+        <p class="text-muted">Create courses, start a session, and watch attendance arrive live.</p>
+        <a href="/admin/login" class="btn btn-primary">Lecturer login</a>
+      </div></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

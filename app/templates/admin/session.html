@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}{{ course.code }} session{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="/admin">Courses</a></li>
+  <li class="breadcrumb-item"><a href="/admin/courses/{{ course._id }}">{{ course.code }}</a></li>
+  <li class="breadcrumb-item active">Session</li></ol></nav>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body text-center">
+        <h1 class="h5 mb-0">{{ course.code }} · {{ course.title }}</h1>
+        <div class="text-muted small mb-3">{{ session.label or 'Class session' }}</div>
+        <div id="status-badge" class="mb-3"></div>
+        <div class="qr-box border mx-auto" style="max-width:340px">{{ qr | safe }}</div>
+        <div class="input-group input-group-sm mt-3">
+          <input class="form-control" id="scan-url" value="{{ scan_url }}" readonly>
+          <button class="btn btn-outline-secondary" type="button" id="copy-btn">Copy</button>
+        </div>
+        <div class="small text-muted mt-3">Started {{ session.startsAt | dt }}<br>Closes {{ session.expiresAt | dt }}</div>
+        <div class="d-grid gap-2 mt-3">
+          {% if status == 'open' %}
+          <form method="post" action="/admin/sessions/{{ session._id }}/close" onsubmit="return confirm('Close this session? Students will no longer be able to check in.')">
+            <button class="btn btn-outline-danger w-100"><i class="bi bi-stop-circle me-1"></i>Close session</button></form>
+          {% endif %}
+          <form method="post" action="/admin/sessions/{{ session._id }}/extend" class="input-group">
+            <input type="hidden" name="minutes" value="15">
+            <button class="btn btn-outline-secondary w-100">{{ 'Extend by 15 min' if status == 'open' else 'Reopen for 15 min' }}</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Attendance <span class="badge text-bg-primary ms-1" id="count">0</span></span>
+        <a class="btn btn-sm btn-outline-secondary" href="/admin/sessions/{{ session._id }}/export.csv"><i class="bi bi-download me-1"></i>CSV</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light"><tr><th>#</th><th>Reg. number</th><th>Name</th><th>Time</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="card-footer bg-white small text-muted">Updates automatically every 5 seconds.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script id="initial" type="application/json">{{ {'status': status, 'rows': rows} | tojson }}</script>
+<script>
+(function () {
+  const base = "/admin/sessions/{{ session._id }}";
+  const tbody = document.getElementById("rows");
+  const badge = document.getElementById("status-badge");
+  const count = document.getElementById("count");
+  const labels = {
+    open: ["success", "Open — students can check in"],
+    closed: ["secondary", "Closed"],
+    expired: ["warning", "Expired"]
+  };
+
+  function cell(text, cls) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    if (cls) td.className = cls;
+    return td;
+  }
+
+  function render(data) {
+    const [color, text] = labels[data.status] || labels.closed;
+    badge.innerHTML = "";
+    const b = document.createElement("span");
+    b.className = "badge text-bg-" + color + " fs-6";
+    b.textContent = text;
+    badge.appendChild(b);
+    count.textContent = data.rows.length;
+    tbody.innerHTML = "";
+    if (!data.rows.length) {
+      const tr = document.createElement("tr");
+      const td = cell("Waiting for students to scan…", "text-center text-muted py-4");
+      td.colSpan = 5;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+    data.rows.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      tr.appendChild(cell(data.rows.length - i, "text-muted"));
+      tr.appendChild(cell(r.regNumber, "fw-semibold"));
+      const nameTd = cell(r.name);
+      if (r.mismatch) {
+        const w = document.createElement("div");
+        w.className = "small text-warning-emphasis";
+        w.textContent = "Entered as: " + r.enteredName;
+        nameTd.appendChild(w);
+      }
+      tr.appendChild(nameTd);
+      tr.appendChild(cell(r.time, "text-nowrap"));
+      const act = document.createElement("td");
+      act.className = "text-end";
+      const btn = document.createElement("button");
+      btn.className = "btn btn-sm btn-outline-danger";
+      btn.setAttribute("aria-label", "Remove record");
+      btn.innerHTML = '<i class="bi bi-trash"></i>';
+      btn.onclick = async () => {
+        if (!confirm("Remove " + r.name + " from this session?")) return;
+        await fetch("/admin/attendance/" + r.id + "/delete", { method: "POST" });
+        refresh();
+      };
+      act.appendChild(btn);
+      tr.appendChild(act);
+      tbody.appendChild(tr);
+    });
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch(base + "/attendance.json", { headers: { Accept: "application/json" } });
+      if (res.ok) render(await res.json());
+    } catch (e) {}
+  }
+
+  render(JSON.parse(document.getElementById("initial").textContent));
+  setInterval(refresh, 5000);
+
+  document.getElementById("copy-btn").onclick = function () {
+    const el = document.getElementById("scan-url");
+    el.select();
+    navigator.clipboard && navigator.clipboard.writeText(el.value);
+    this.textContent = "Copied";
+    setTimeout(() => (this.textContent = "Copy"), 1500);
+  };
+})();
+</script>
+{% endblock %}

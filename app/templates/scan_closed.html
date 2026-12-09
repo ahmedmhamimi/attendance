@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Session unavailable{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6 col-lg-5">
+    <div class="card shadow-sm text-center">
+      <div class="card-body p-4">
+        <i class="bi bi-x-circle-fill display-4 text-danger"></i>
+        {% if reason == 'invalid' %}
+        <h1 class="h4 mt-3">Invalid QR code</h1>
+        <p class="text-muted mb-0">This link doesn't match any class session. Ask your lecturer to show the QR code again.</p>
+        {% else %}
+        <h1 class="h4 mt-3">Session {{ 'closed' if reason == 'closed' else 'expired' }}</h1>
+        <p class="text-muted mb-0">Attendance for {{ course.code }} is no longer being collected. Please speak to your lecturer.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
